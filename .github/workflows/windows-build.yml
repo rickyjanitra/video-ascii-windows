@@ -15,6 +15,21 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Locate application source
+        shell: pwsh
+        run: |
+          $app = Get-ChildItem -Path . -Filter app.py -Recurse |
+            Where-Object { $_.FullName -notmatch '\\.git\\' } |
+            Select-Object -First 1
+
+          if (-not $app) {
+            throw "app.py tidak ditemukan"
+          }
+
+          $source = $app.Directory.FullName
+          Write-Host "Source ditemukan: $source"
+          "SOURCE_DIR=$source" >> $env:GITHUB_ENV
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -27,12 +42,14 @@ jobs:
           pip install flask imageio-ffmpeg numpy opencv-python pyinstaller
 
       - name: Build application
+        shell: pwsh
         run: |
+          Set-Location $env:SOURCE_DIR
           python -m PyInstaller --noconfirm --clean --windowed --name "VIDEO ASCII STUDIO" --hidden-import edition_config --collect-all imageio_ffmpeg --collect-all cv2 --collect-all numpy --add-data "templates;templates" app.py
 
       - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
           name: VIDEO-ASCII-STUDIO-WINDOWS-X64
-          path: "dist/VIDEO ASCII STUDIO/"
+          path: "**/dist/VIDEO ASCII STUDIO/"
           if-no-files-found: error
